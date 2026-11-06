@@ -130,6 +130,25 @@ def get_financial_month_range(year, month):
     return date(year, month, 1), date(year, month, max_day)
 
 
+def _clamp_day(year, month, day):
+    """Retorna a data com o dia `day`, limitado ao último dia do mês."""
+    return date(year, month, min(day, calendar.monthrange(year, month)[1]))
+
+
+def _find_day_in_range(day, start, end):
+    """
+    Procura o dia `day` dentro do intervalo [start, end] do mês financeiro.
+
+    Testa o mês calendário de `start` e depois o de `end`. Retorna None se o
+    dia não couber em nenhum dos dois.
+    """
+    for year, month in ((start.year, start.month), (end.year, end.month)):
+        candidate = _clamp_day(year, month, day)
+        if start <= candidate <= end:
+            return candidate
+    return None
+
+
 def get_boleto_due_date(expense):
     """
     Calcula a data real de vencimento de um boleto com base no mês financeiro.
@@ -145,21 +164,11 @@ def get_boleto_due_date(expense):
     fm = expense.financial_month or get_financial_month_for_date(expense.date)
     start, end = get_financial_month_range(fm.year, fm.month)
 
-    candidates = []
-    # Candidato 1: due_day no mês calendário de start
-    max_d = calendar.monthrange(start.year, start.month)[1]
-    candidates.append(date(start.year, start.month, min(expense.due_day, max_d)))
-    # Candidato 2: due_day no mês calendário de end (se diferente)
-    if (end.year, end.month) != (start.year, start.month):
-        max_d = calendar.monthrange(end.year, end.month)[1]
-        candidates.append(date(end.year, end.month, min(expense.due_day, max_d)))
-
-    for c in candidates:
-        if start <= c <= end:
-            return c
-
-    # Fallback improvável: retornar o candidato mais próximo do range
-    return candidates[0]
+    # Fallback improvável: o dia no mês calendário de start, mesmo fora do range
+    return (
+        _find_day_in_range(expense.due_day, start, end)
+        or _clamp_day(start.year, start.month, expense.due_day)
+    )
 
 
 def get_credit_card_financial_month(purchase_date, credit_card):
@@ -223,8 +232,10 @@ def get_recurring_next_date(latest, target_fm):
       `relativedelta` ajusta automaticamente meses curtos (31/01 → 28/02).
 
     - Demais tipos (boleto, débito, pix, dinheiro): usa `due_day`
-      (ou `latest.date.day` como fallback) e força para dentro do range
-      [start, end] do FM alvo. Se cair fora do range, usa `start`.
+      (ou `latest.date.day` como fallback) e procura esse dia dentro do
+      range [start, end] do FM alvo, no mês calendário de `start` e depois
+      no de `end` (ex.: dia 13 com FM de 21/10 a 22/11 → 13/11). Se o dia
+      não couber no range, usa `start`.
     """
     latest_fm = latest.financial_month or get_financial_month_for_date(latest.date)
     months_diff = (target_fm.year - latest_fm.year) * 12 + (target_fm.month - latest_fm.month)
@@ -234,8 +245,4 @@ def get_recurring_next_date(latest, target_fm):
 
     start, end = get_financial_month_range(target_fm.year, target_fm.month)
     due_day = latest.due_day or latest.date.day
-    max_day = calendar.monthrange(start.year, start.month)[1]
-    target_date = date(start.year, start.month, min(due_day, max_day))
-    if not (start <= target_date <= end):
-        target_date = start
-    return target_date
+    return _find_day_in_range(due_day, start, end) or start
