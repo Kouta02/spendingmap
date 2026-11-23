@@ -94,7 +94,7 @@ class SalaryEngine:
         # --- Proventos ---
         r.vb = self._get_vb(inp.padrao, effective_year)
         r.gal = self._calc_gal(effective_year)
-        r.gr = self._calc_gr(inp.year)  # usa o ano real, não o efetivo
+        r.gr = self._calc_gr(effective_year)
         r.gdae = _round(r.vb * inp.gdae_perc)
         r.aeq = _round(r.vb * inp.aeq_perc) if inp.has_aeq else Decimal('0')
         r.vpi = inp.vpi
@@ -178,9 +178,13 @@ class SalaryEngine:
         factor = GAL_FACTORS.get(effective_year, GAL_FACTORS[2026])
         return _round(vb_top * factor)
 
-    def _calc_gr(self, real_year: int) -> Decimal:
-        """GR existe em todo 2026, zerada a partir de 2027."""
-        if real_year <= 2026:
+    def _calc_gr(self, effective_year: int) -> Decimal:
+        """GR só é zerada quando vigora uma tabela de 2027 em diante.
+
+        Enquanto nenhuma tabela posterior for aprovada, a GR de 2026 é mantida:
+        seu fim faz parte das mesmas tabelas que reajustam VB e GAL.
+        """
+        if effective_year <= 2026:
             return _round(GR_BASE * GR_FACTOR * GR_MULTIPLIER)
         return Decimal('0')
 
