@@ -34,6 +34,7 @@ import { ThirdPartyService } from '../../../../core/services/third-party.service
 import { CategoryFlat, PaymentType, CreditCard, ThirdParty, ExpenseCreate } from '../../../../core/models';
 import { CategoryDialog, CategoryDialogData } from '../../../../shared/components/category-dialog/category-dialog';
 import { normalizeSearchText } from '../../../../shared/utils/text';
+import { parseAmount } from '../../../../shared/utils/amount';
 
 @Component({
   selector: 'app-expense-form',
@@ -602,15 +603,6 @@ export class ExpenseForm implements OnInit {
     }
   }
 
-  private parseAmount(value: unknown): number {
-    if (typeof value === 'number') return value;
-    const str = String(value);
-    if (str.includes(',')) {
-      return parseFloat(str.replace(/\./g, '').replace(',', '.'));
-    }
-    return parseFloat(str);
-  }
-
   /** Sugere descrições já usadas a partir de 3 caracteres digitados. */
   private watchDescriptionSuggestions(): void {
     this.form.get('description')!.valueChanges.pipe(
@@ -669,7 +661,7 @@ export class ExpenseForm implements OnInit {
     const val = this.form.value;
     const data: ExpenseCreate = {
       description: val.description,
-      amount: this.parseAmount(val.amount),
+      amount: parseAmount(val.amount),
       date: format(val.date, 'yyyy-MM-dd'),
       category: val.category || null,
       payment_type: val.payment_type,

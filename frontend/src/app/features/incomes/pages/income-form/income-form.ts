@@ -19,6 +19,7 @@ import { format } from 'date-fns';
 import { IncomeService } from '../../../../core/services/income.service';
 import { FinancialCalendarService } from '../../../../core/services/financial-calendar.service';
 import { IncomeCategory, IncomeCreate, CreditCard } from '../../../../core/models';
+import { parseAmount } from '../../../../shared/utils/amount';
 
 @Component({
   selector: 'app-income-form',
@@ -181,22 +182,13 @@ export class IncomeForm implements OnInit {
     }
   }
 
-  private parseAmount(value: unknown): number {
-    if (typeof value === 'number') return value;
-    const str = String(value);
-    if (str.includes(',')) {
-      return parseFloat(str.replace(/\./g, '').replace(',', '.'));
-    }
-    return parseFloat(str);
-  }
-
   onSubmit(): void {
     if (this.form.invalid) return;
     this.saving.set(true);
     const val = this.form.value;
     const data: IncomeCreate = {
       description: val.description,
-      amount: this.parseAmount(val.amount),
+      amount: parseAmount(val.amount),
       date: format(val.date, 'yyyy-MM-dd'),
       category: val.category || null,
       credit_card: val.is_card_refund ? (val.credit_card || null) : null,
