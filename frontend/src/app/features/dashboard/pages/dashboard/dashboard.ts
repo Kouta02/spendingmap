@@ -173,6 +173,19 @@ import { CurrencyBrlPipe } from '../../../../shared/pipes/currency-brl.pipe';
           </mat-card-content>
         </mat-card>
 
+        <mat-card class="summary-card investimentos">
+          <mat-card-content>
+            <div class="card-icon">
+              <mat-icon>savings</mat-icon>
+            </div>
+            <div class="card-info">
+              <span class="card-label">Investimentos</span>
+              <span class="card-value">{{ toNum(summary()?.total_investimentos) | currencyBrl }}</span>
+              <span class="card-sub">Total guardado: {{ toNum(summary()?.total_investido_acumulado) | currencyBrl }}</span>
+            </div>
+          </mat-card-content>
+        </mat-card>
+
         <mat-card class="summary-card saldo" [class.negativo]="toNum(summary()?.saldo_livre) < 0">
           <mat-card-content>
             <div class="card-icon">
@@ -404,6 +417,10 @@ import { CurrencyBrlPipe } from '../../../../shared/pipes/currency-brl.pipe';
     .outras-receitas .card-icon {
       background: #e0f2f1;
       color: #00695c;
+    }
+    .investimentos .card-icon {
+      background: #ede7f6;
+      color: #4527a0;
     }
     .card-info {
       display: flex;

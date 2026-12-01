@@ -13,6 +13,8 @@ from rest_framework.response import Response
 from apps.expenses.models import Expense
 from apps.financial_calendar.services import get_financial_month_for_date
 from apps.incomes.models import Income
+from apps.investments.models import Investment
+from apps.investments.services import get_net_invested
 from apps.salary.models import SalaryConfig, SalarySnapshot
 
 
@@ -166,6 +168,11 @@ def monthly_summary(request):
         total_outras_receitas += inc.amount
         qtd_receitas += 1
 
+    # Investimentos do mês financeiro (aportes − resgates): saem do Saldo Livre
+    # sem entrar em "Total Despesas"
+    total_investimentos = get_net_invested(month=ref_date)
+    qtd_investimentos = Investment.objects.filter(financial_month=ref_date).count()
+
     # Snapshot salarial do mês
     snapshot = SalarySnapshot.objects.filter(month=ref_date).first()
 
@@ -173,7 +180,10 @@ def monthly_summary(request):
         # Mês com snapshot real
         bruto = Decimal(str(snapshot.bruto_total))
         remuneracao_liquida = bruto - descontos_contracheque
-        saldo_livre = remuneracao_liquida + total_outras_receitas - total_despesas
+        saldo_livre = (
+            remuneracao_liquida + total_outras_receitas
+            - total_despesas - total_investimentos
+        )
     elif is_future and ref_date != EXCEPTION_MONTH:
         # Mês futuro sem snapshot: calcular via config
         result = _calculate_salary_from_config(ref_date.year)
@@ -201,7 +211,10 @@ def monthly_summary(request):
             qtd_despesas += virtual_qtd_desp
 
             remuneracao_liquida = bruto - descontos_contracheque
-            saldo_proprio = remuneracao_liquida + total_outras_receitas - total_despesas
+            saldo_proprio = (
+                remuneracao_liquida + total_outras_receitas
+                - total_despesas - total_investimentos
+            )
 
             # Saldo acumulado encadeado: somar saldo do mês anterior
             saldo_anterior = _get_accumulated_balance(ref_date, current_fm)
@@ -214,7 +227,10 @@ def monthly_summary(request):
         # Mês sem snapshot e não futuro (passado sem dados)
         bruto = Decimal('0')
         remuneracao_liquida = bruto - descontos_contracheque
-        saldo_livre = remuneracao_liquida + total_outras_receitas - total_despesas
+        saldo_livre = (
+            remuneracao_liquida + total_outras_receitas
+            - total_despesas - total_investimentos
+        )
 
     return Response({
         'month': ref_date.isoformat(),
@@ -226,6 +242,9 @@ def monthly_summary(request):
         'quantidade_despesas': qtd_despesas,
         'total_outras_receitas': str(total_outras_receitas),
         'quantidade_receitas': qtd_receitas,
+        'total_investimentos': str(total_investimentos),
+        'quantidade_investimentos': qtd_investimentos,
+        'total_investido_acumulado': str(get_net_invested(until=ref_date)),
         'saldo_livre': str(saldo_livre),
         'has_snapshot': snapshot is not None,
         'is_predicted': is_future and snapshot is None,
@@ -399,7 +418,7 @@ def _get_real_balance(ref_date):
         financial_month=ref_date,
     ).aggregate(total=Sum('amount'))['total'] or Decimal('0')
 
-    return (bruto - descontos) + receitas - despesas
+    return (bruto - descontos) + receitas - despesas - get_net_invested(month=ref_date)
 
 
 def _get_predicted_balance(ref_date):
@@ -436,7 +455,10 @@ def _get_predicted_balance(ref_date):
         financial_month=ref_date,
     ).aggregate(total=Sum('amount'))['total'] or Decimal('0')
 
-    return (bruto - total_descontos) + receitas - total_despesas
+    return (
+        (bruto - total_descontos) + receitas - total_despesas
+        - get_net_invested(month=ref_date)
+    )
 
 
 @api_view(['GET'])

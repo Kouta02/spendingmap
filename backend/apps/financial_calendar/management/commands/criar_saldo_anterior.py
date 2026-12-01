@@ -18,6 +18,8 @@ from django.db.models import Sum
 from apps.expenses.models import Expense
 from apps.financial_calendar.services import get_financial_month_for_date
 from apps.incomes.models import Income, IncomeCategory
+from apps.investments.models import Investment
+from apps.investments.services import get_net_invested
 from apps.salary.models import SalarySnapshot
 
 
@@ -25,7 +27,7 @@ SALDO_ANTERIOR_CATEGORY_NAME = 'Saldo anterior'
 
 
 def _calcular_saldo_mes(ref_date):
-    """Calcula o saldo real de um mês: (bruto - descontos) + receitas - despesas."""
+    """Saldo real de um mês: (bruto - descontos) + receitas - despesas - investimentos."""
     snapshot = SalarySnapshot.objects.filter(month=ref_date).first()
     bruto = Decimal(str(snapshot.bruto_total)) if snapshot else Decimal('0')
 
@@ -44,7 +46,7 @@ def _calcular_saldo_mes(ref_date):
         financial_month=ref_date,
     ).aggregate(total=Sum('amount'))['total'] or Decimal('0')
 
-    return (bruto - descontos) + receitas - despesas
+    return (bruto - descontos) + receitas - despesas - get_net_invested(month=ref_date)
 
 
 class Command(BaseCommand):
@@ -76,7 +78,8 @@ class Command(BaseCommand):
         tem_snapshot = SalarySnapshot.objects.filter(month=prev_fm).exists()
         tem_despesa = Expense.objects.filter(financial_month=prev_fm).exists()
         tem_receita = Income.objects.filter(financial_month=prev_fm).exists()
-        if not (tem_snapshot or tem_despesa or tem_receita):
+        tem_investimento = Investment.objects.filter(financial_month=prev_fm).exists()
+        if not (tem_snapshot or tem_despesa or tem_receita or tem_investimento):
             self.stdout.write(
                 f'Mês {prev_fm} não tem dados. Nada a fazer.'
             )

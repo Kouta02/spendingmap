@@ -64,6 +64,27 @@ export const routes: Routes = [
           ),
       },
       {
+        path: 'investments',
+        loadComponent: () =>
+          import('./features/investments/pages/investment-list/investment-list').then(
+            (m) => m.InvestmentList
+          ),
+      },
+      {
+        path: 'investments/new',
+        loadComponent: () =>
+          import('./features/investments/pages/investment-form/investment-form').then(
+            (m) => m.InvestmentForm
+          ),
+      },
+      {
+        path: 'investments/:id/edit',
+        loadComponent: () =>
+          import('./features/investments/pages/investment-form/investment-form').then(
+            (m) => m.InvestmentForm
+          ),
+      },
+      {
         path: 'settings',
         loadComponent: () =>
           import('./features/settings/pages/settings/settings').then(

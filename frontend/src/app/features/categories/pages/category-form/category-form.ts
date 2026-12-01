@@ -15,12 +15,18 @@ import { MatIconModule } from '@angular/material/icon';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { MatSnackBar, MatSnackBarModule } from '@angular/material/snack-bar';
 import { MatTooltipModule } from '@angular/material/tooltip';
+import { Observable } from 'rxjs';
 
 import { CategoryService } from '../../../../core/services/category.service';
-import { IncomeService } from '../../../../core/services/income.service';
 import { CategoryFlat } from '../../../../core/models';
+import { CategoryMode, injectFlatCategoryApis, parseCategoryMode } from '../../category-mode';
 
-type CategoryMode = 'expense' | 'income';
+/** Sufixo do título por modo; despesas ficam sem sufixo. */
+const TITLE_SUFFIX: Record<CategoryMode, string> = {
+  expense: '',
+  income: ' de Receita',
+  investment: ' de Investimento',
+};
 
 const ICON_CATEGORIES: { label: string; icons: string[] }[] = [
   {
@@ -91,7 +97,7 @@ const ICON_CATEGORIES: { label: string; icons: string[] }[] = [
   ],
   template: `
     <div class="page-header">
-      <h1>{{ isEditing() ? 'Editar Categoria' : 'Nova Categoria' }}{{ categoryMode === 'income' ? ' de Receita' : '' }}</h1>
+      <h1>{{ isEditing() ? 'Editar Categoria' : 'Nova Categoria' }}{{ titleSuffix }}</h1>
     </div>
 
     <form [formGroup]="form" (ngSubmit)="onSubmit()" class="entity-form">
@@ -169,7 +175,7 @@ const ICON_CATEGORIES: { label: string; icons: string[] }[] = [
       </div>
 
       <div class="form-actions">
-        <a mat-button routerLink="/settings/categories">Cancelar</a>
+        <a mat-button routerLink="/settings/categories" [queryParams]="{type: categoryMode}">Cancelar</a>
         <button
           mat-flat-button
           type="submit"
@@ -299,7 +305,7 @@ export class CategoryForm implements OnInit {
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
   private readonly categoryService = inject(CategoryService);
-  private readonly incomeService = inject(IncomeService);
+  private readonly flatApis = injectFlatCategoryApis();
   private readonly snackBar = inject(MatSnackBar);
 
   isEditing = signal(false);
@@ -334,18 +340,16 @@ export class CategoryForm implements OnInit {
   }
 
   ngOnInit(): void {
-    const typeParam = this.route.snapshot.queryParamMap.get('type');
-    if (typeParam === 'income') {
-      this.categoryMode = 'income';
-    }
+    this.categoryMode = parseCategoryMode(this.route.snapshot.queryParamMap.get('type'));
+    const mode = this.categoryMode;
 
     const id = this.route.snapshot.paramMap.get('id');
     if (id) {
       this.isEditing.set(true);
       this.categoryId = id;
 
-      if (this.categoryMode === 'income') {
-        this.incomeService.getCategory(id).subscribe({
+      if (mode !== 'expense') {
+        this.flatApis[mode].getCategory(id).subscribe({
           next: (cat) => {
             this.form.patchValue({
               name: cat.name,
@@ -353,10 +357,7 @@ export class CategoryForm implements OnInit {
               color: cat.color || '#2196f3',
             });
           },
-          error: () => {
-            this.snackBar.open('Categoria não encontrada', 'OK', { duration: 3000 });
-            this.router.navigate(['/settings/categories']);
-          },
+          error: () => this.onNotFound(),
         });
       } else {
         this.categoryService.get(id).subscribe({
@@ -369,19 +370,32 @@ export class CategoryForm implements OnInit {
             });
             this.loadParentOptions();
           },
-          error: () => {
-            this.snackBar.open('Categoria não encontrada', 'OK', { duration: 3000 });
-            this.router.navigate(['/settings/categories']);
-          },
+          error: () => this.onNotFound(),
         });
       }
-    } else if (this.categoryMode === 'expense') {
+    } else if (mode === 'expense') {
       this.loadParentOptions();
       const parentId = this.route.snapshot.queryParamMap.get('parent');
       if (parentId) {
         this.form.get('parent')?.setValue(parentId);
       }
     }
+  }
+
+  get titleSuffix(): string {
+    return TITLE_SUFFIX[this.categoryMode];
+  }
+
+  /** Volta para a lista no mesmo conjunto (despesa, receita ou investimento). */
+  private backToList(): void {
+    this.router.navigate(['/settings/categories'], {
+      queryParams: { type: this.categoryMode },
+    });
+  }
+
+  private onNotFound(): void {
+    this.snackBar.open('Categoria não encontrada', 'OK', { duration: 3000 });
+    this.backToList();
   }
 
   private loadParentOptions(): void {
@@ -404,52 +418,35 @@ export class CategoryForm implements OnInit {
 
     this.saving.set(true);
 
-    if (this.categoryMode === 'income') {
-      const data = {
-        name: this.form.value.name,
-        icon: this.form.value.icon || '',
-        color: this.form.value.color || '',
-      };
+    const mode = this.categoryMode;
+    const { name, parent, icon, color } = this.form.value;
+    const flatData = { name, icon: icon || '', color: color || '' };
 
-      const request$ = this.isEditing()
-        ? this.incomeService.updateCategory(this.categoryId, data)
-        : this.incomeService.createCategory(data);
-
-      request$.subscribe({
-        next: () => {
-          this.snackBar.open(
-            this.isEditing() ? 'Categoria atualizada!' : 'Categoria criada!',
-            'OK',
-            { duration: 3000 }
-          );
-          this.router.navigate(['/settings/categories']);
-        },
-        error: () => {
-          this.saving.set(false);
-          this.snackBar.open('Erro ao salvar categoria.', 'OK', { duration: 5000 });
-        },
-      });
-    } else {
-      const data = this.form.value;
-
-      const request$ = this.isEditing()
+    let request$: Observable<unknown>;
+    if (mode === 'expense') {
+      const data = { name, parent, icon, color };
+      request$ = this.isEditing()
         ? this.categoryService.update(this.categoryId, data)
         : this.categoryService.create(data);
-
-      request$.subscribe({
-        next: () => {
-          this.snackBar.open(
-            this.isEditing() ? 'Categoria atualizada!' : 'Categoria criada!',
-            'OK',
-            { duration: 3000 }
-          );
-          this.router.navigate(['/settings/categories']);
-        },
-        error: () => {
-          this.saving.set(false);
-          this.snackBar.open('Erro ao salvar categoria.', 'OK', { duration: 5000 });
-        },
-      });
+    } else {
+      request$ = this.isEditing()
+        ? this.flatApis[mode].updateCategory(this.categoryId, flatData)
+        : this.flatApis[mode].createCategory(flatData);
     }
+
+    request$.subscribe({
+      next: () => {
+        this.snackBar.open(
+          this.isEditing() ? 'Categoria atualizada!' : 'Categoria criada!',
+          'OK',
+          { duration: 3000 }
+        );
+        this.backToList();
+      },
+      error: () => {
+        this.saving.set(false);
+        this.snackBar.open('Erro ao salvar categoria.', 'OK', { duration: 5000 });
+      },
+    });
   }
 }

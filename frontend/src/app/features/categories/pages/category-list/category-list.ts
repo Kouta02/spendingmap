@@ -1,5 +1,5 @@
-import { Component, OnInit, inject, signal } from '@angular/core';
-import { RouterLink } from '@angular/router';
+import { Component, OnInit, computed, inject, signal } from '@angular/core';
+import { ActivatedRoute, RouterLink } from '@angular/router';
 import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
 import { MatTooltipModule } from '@angular/material/tooltip';
@@ -9,14 +9,17 @@ import { FormsModule } from '@angular/forms';
 import { MatDialog } from '@angular/material/dialog';
 
 import { CategoryService } from '../../../../core/services/category.service';
-import { IncomeService } from '../../../../core/services/income.service';
 import { Category, IncomeCategory } from '../../../../core/models';
 import {
   ConfirmDialog,
   ConfirmDialogData,
 } from '../../../../shared/components/confirm-dialog/confirm-dialog';
-
-type CategoryMode = 'expense' | 'income';
+import {
+  CATEGORY_MODES,
+  CategoryMode,
+  injectFlatCategoryApis,
+  parseCategoryMode,
+} from '../../category-mode';
 
 @Component({
   selector: 'app-category-list',
@@ -43,8 +46,9 @@ type CategoryMode = 'expense' | 'income';
 
     <div class="type-toggle">
       <mat-radio-group [value]="selectedType()" (change)="onTypeChange($event.value)">
-        <mat-radio-button value="expense">Despesas</mat-radio-button>
-        <mat-radio-button value="income">Receitas</mat-radio-button>
+        @for (mode of modes; track mode.value) {
+          <mat-radio-button [value]="mode.value">{{ mode.label }}</mat-radio-button>
+        }
       </mat-radio-group>
     </div>
 
@@ -131,16 +135,16 @@ type CategoryMode = 'expense' | 'income';
         </div>
       }
     } @else {
-      <!-- Categorias de receita (lista plana) -->
-      @if (incomeCategories().length === 0) {
+      <!-- Categorias planas (receita ou investimento) -->
+      @if (flatCategories().length === 0) {
         <div class="empty-state">
           <mat-icon>category</mat-icon>
-          <p>Nenhuma categoria de receita cadastrada.</p>
-          <a mat-flat-button routerLink="/settings/categories/new" [queryParams]="{type: 'income'}">Criar categoria</a>
+          <p>Nenhuma categoria de {{ modeSingular() }} cadastrada.</p>
+          <a mat-flat-button routerLink="/settings/categories/new" [queryParams]="{type: selectedType()}">Criar categoria</a>
         </div>
       } @else {
         <div class="tree">
-          @for (cat of incomeCategories(); track cat.id) {
+          @for (cat of flatCategories(); track cat.id) {
             <div class="tree-node depth-0">
               <div class="node-content">
                 <span class="color-dot" [style.background-color]="cat.color || '#ccc'"></span>
@@ -149,10 +153,10 @@ type CategoryMode = 'expense' | 'income';
                 }
                 <span class="cat-name">{{ cat.name }}</span>
                 <span class="actions">
-                  <a mat-icon-button [routerLink]="['/settings/categories', cat.id, 'edit']" [queryParams]="{type: 'income'}" matTooltip="Editar" class="small-btn">
+                  <a mat-icon-button [routerLink]="['/settings/categories', cat.id, 'edit']" [queryParams]="{type: selectedType()}" matTooltip="Editar" class="small-btn">
                     <mat-icon>edit</mat-icon>
                   </a>
-                  <button mat-icon-button (click)="confirmDeleteIncome(cat)" matTooltip="Excluir" color="warn" class="small-btn">
+                  <button mat-icon-button (click)="confirmDeleteFlat(cat)" matTooltip="Excluir" color="warn" class="small-btn">
                     <mat-icon>delete</mat-icon>
                   </button>
                 </span>
@@ -241,15 +245,24 @@ type CategoryMode = 'expense' | 'income';
 })
 export class CategoryList implements OnInit {
   private readonly categoryService = inject(CategoryService);
-  private readonly incomeService = inject(IncomeService);
+  private readonly flatApis = injectFlatCategoryApis();
+  private readonly route = inject(ActivatedRoute);
   private readonly dialog = inject(MatDialog);
 
+  readonly modes = CATEGORY_MODES;
+
   expenseCategories = signal<Category[]>([]);
-  incomeCategories = signal<IncomeCategory[]>([]);
+  /** Categorias do modo plano selecionado (receita ou investimento). */
+  flatCategories = signal<IncomeCategory[]>([]);
   loading = signal(true);
   selectedType = signal<CategoryMode>('expense');
+  modeSingular = computed(
+    () => this.modes.find((mode) => mode.value === this.selectedType())!.singular,
+  );
 
   ngOnInit(): void {
+    // O formulário devolve `?type=` para a lista reabrir no mesmo conjunto.
+    this.selectedType.set(parseCategoryMode(this.route.snapshot.queryParamMap.get('type')));
     this.loadCategories();
   }
 
@@ -260,7 +273,8 @@ export class CategoryList implements OnInit {
 
   loadCategories(): void {
     this.loading.set(true);
-    if (this.selectedType() === 'expense') {
+    const mode = this.selectedType();
+    if (mode === 'expense') {
       this.categoryService.tree().subscribe({
         next: (cats) => {
           this.expenseCategories.set(cats);
@@ -269,9 +283,9 @@ export class CategoryList implements OnInit {
         error: () => this.loading.set(false),
       });
     } else {
-      this.incomeService.listCategories().subscribe({
+      this.flatApis[mode].listCategories().subscribe({
         next: (cats) => {
-          this.incomeCategories.set(cats);
+          this.flatCategories.set(cats);
           this.loading.set(false);
         },
         error: () => this.loading.set(false),
@@ -302,7 +316,10 @@ export class CategoryList implements OnInit {
     });
   }
 
-  confirmDeleteIncome(category: IncomeCategory): void {
+  confirmDeleteFlat(category: IncomeCategory): void {
+    const mode = this.selectedType();
+    if (mode === 'expense') return;
+
     const ref = this.dialog.open(ConfirmDialog, {
       data: {
         title: 'Excluir Categoria',
@@ -313,7 +330,7 @@ export class CategoryList implements OnInit {
 
     ref.afterClosed().subscribe((confirmed) => {
       if (confirmed) {
-        this.incomeService.deleteCategory(category.id).subscribe(() => {
+        this.flatApis[mode].deleteCategory(category.id).subscribe(() => {
           this.loadCategories();
         });
       }

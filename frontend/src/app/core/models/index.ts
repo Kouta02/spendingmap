@@ -6,5 +6,6 @@ export * from './salary.model';
 export * from './dashboard.model';
 export * from './goal.model';
 export * from './income.model';
+export * from './investment.model';
 export * from './report.model';
 export * from './financial-calendar.model';

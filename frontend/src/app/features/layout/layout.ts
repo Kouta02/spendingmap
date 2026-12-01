@@ -42,6 +42,10 @@ import { MatButtonModule } from '@angular/material/button';
             <mat-icon matListItemIcon>attach_money</mat-icon>
             <span matListItemTitle>Receitas</span>
           </a>
+          <a mat-list-item routerLink="/investments" routerLinkActive="active">
+            <mat-icon matListItemIcon>savings</mat-icon>
+            <span matListItemTitle>Investimentos</span>
+          </a>
 
           <div class="nav-section">Remuneração</div>
           <a mat-list-item routerLink="/salary" routerLinkActive="active" [routerLinkActiveOptions]="{exact: true}">

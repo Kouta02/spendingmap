@@ -35,6 +35,7 @@ INSTALLED_APPS = [
     'apps.reports',
     'apps.payment_types',
     'apps.incomes',
+    'apps.investments',
     'apps.financial_calendar',
 ]
 

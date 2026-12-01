@@ -8,6 +8,11 @@ export interface MonthlySummary {
   quantidade_despesas: number;
   total_outras_receitas: string;
   quantidade_receitas: number;
+  /** Aportes − resgates do mês; já descontado do saldo_livre. */
+  total_investimentos: string;
+  quantidade_investimentos: number;
+  /** Total guardado: aportes − resgates até o mês (inclusive). */
+  total_investido_acumulado: string;
   saldo_livre: string;
   has_snapshot: boolean;
   is_predicted?: boolean;
