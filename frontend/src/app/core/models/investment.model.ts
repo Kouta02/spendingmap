@@ -1,8 +1,22 @@
 import { IncomeCategory, IncomeCategoryCreate } from './income.model';
 
-/** Categorias de investimento são planas, com o mesmo formato das de receita. */
-export type InvestmentCategory = IncomeCategory;
+/**
+ * Categoria de investimento: mesmo formato das de receita, mais um nível
+ * opcional de subcategoria. Subcategoria com `crypto_code` é uma criptomoeda
+ * cujo valor acompanha a cotação.
+ */
+export interface InvestmentCategory extends IncomeCategory {
+  parent: string | null;
+  crypto_code: string;
+}
 export type InvestmentCategoryCreate = IncomeCategoryCreate;
+
+/** Cotação atual de uma criptomoeda, em R$. */
+export interface CryptoQuote {
+  code: string;
+  price: string;
+  fetched_at: string;
+}
 
 /** Aporte tira o valor do Saldo Livre; resgate devolve. */
 export type InvestmentKind = 'aporte' | 'resgate';
@@ -20,6 +34,11 @@ export interface Investment {
   date: string;
   category: string | null;
   category_name: string | null;
+  /** Unidades da criptomoeda; null fora de categoria de criptomoeda. */
+  quantity: string | null;
+  crypto_code: string;
+  /** Quanto a quantidade vale agora, em R$; null sem cotação ou fora de cripto. */
+  current_value: string | null;
   notes: string;
   created_at: string;
   updated_at: string;
@@ -31,6 +50,7 @@ export interface InvestmentCreate {
   kind: InvestmentKind;
   date: string;
   category?: string | null;
+  quantity?: string | null;
   notes?: string;
 }
 
@@ -41,7 +61,10 @@ export interface InvestmentFilters {
   ordering?: string;
 }
 
-/** Totais líquidos (aportes − resgates): do mês e acumulado até ele. */
+/**
+ * `month_total`: aportes − resgates do mês, pelo valor lançado.
+ * `accumulated_total`: total guardado até o mês, com as criptomoedas pela cotação atual.
+ */
 export interface InvestmentTotals {
   month: string;
   month_total: string;

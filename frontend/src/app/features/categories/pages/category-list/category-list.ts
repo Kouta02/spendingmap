@@ -9,7 +9,7 @@ import { FormsModule } from '@angular/forms';
 import { MatDialog } from '@angular/material/dialog';
 
 import { CategoryService } from '../../../../core/services/category.service';
-import { Category, IncomeCategory } from '../../../../core/models';
+import { Category } from '../../../../core/models';
 import {
   ConfirmDialog,
   ConfirmDialogData,
@@ -17,6 +17,7 @@ import {
 import {
   CATEGORY_MODES,
   CategoryMode,
+  FlatCategory,
   injectFlatCategoryApis,
   parseCategoryMode,
 } from '../../category-mode';
@@ -145,7 +146,7 @@ import {
       } @else {
         <div class="tree">
           @for (cat of flatCategories(); track cat.id) {
-            <div class="tree-node depth-0">
+            <div class="tree-node" [class.depth-0]="!cat.parent" [class.depth-1]="cat.parent">
               <div class="node-content">
                 <span class="color-dot" [style.background-color]="cat.color || '#ccc'"></span>
                 @if (cat.icon) {
@@ -253,7 +254,7 @@ export class CategoryList implements OnInit {
 
   expenseCategories = signal<Category[]>([]);
   /** Categorias do modo plano selecionado (receita ou investimento). */
-  flatCategories = signal<IncomeCategory[]>([]);
+  flatCategories = signal<FlatCategory[]>([]);
   loading = signal(true);
   selectedType = signal<CategoryMode>('expense');
   modeSingular = computed(
@@ -316,14 +317,16 @@ export class CategoryList implements OnInit {
     });
   }
 
-  confirmDeleteFlat(category: IncomeCategory): void {
+  confirmDeleteFlat(category: FlatCategory): void {
     const mode = this.selectedType();
     if (mode === 'expense') return;
 
     const ref = this.dialog.open(ConfirmDialog, {
       data: {
         title: 'Excluir Categoria',
-        message: `Deseja excluir "${category.name}"?`,
+        message: this.flatCategories().some((cat) => cat.parent === category.id)
+          ? `Deseja excluir "${category.name}" e todas as suas subcategorias?`
+          : `Deseja excluir "${category.name}"?`,
         confirmText: 'Excluir',
       } as ConfirmDialogData,
     });

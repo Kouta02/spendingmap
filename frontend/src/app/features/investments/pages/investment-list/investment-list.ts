@@ -61,7 +61,7 @@ import {
                     (selectionChange)="loadInvestments()">
           <mat-option value="">Todas</mat-option>
           @for (cat of categories(); track cat.id) {
-            <mat-option [value]="cat.id">{{ cat.name }}</mat-option>
+            <mat-option [value]="cat.id" [class.sub-option]="cat.parent">{{ cat.name }}</mat-option>
           }
         </mat-select>
       </mat-form-field>
@@ -77,7 +77,7 @@ import {
           <span>Investido no mês:</span>
           <strong>{{ totalMonth() | currencyBrl }}</strong>
         </span>
-        <span class="total-item" matTooltip="Aportes menos resgates de todas as categorias, até este mês">
+        <span class="total-item" matTooltip="Aportes menos resgates de todas as categorias, até este mês. Criptomoedas contam pela cotação atual.">
           <span>Total guardado:</span>
           <strong>{{ accumulatedTotal() | currencyBrl }}</strong>
         </span>
@@ -113,6 +113,12 @@ import {
             <th mat-header-cell *matHeaderCellDef>Valor</th>
             <td mat-cell *matCellDef="let i" class="amount-cell" [class.resgate]="i.kind === 'resgate'">
               {{ signedAmount(i) | currencyBrl }}
+              @if (i.quantity) {
+                <span class="crypto-line">
+                  {{ formatQuantity(i) }} {{ i.crypto_code }}
+                  @if (i.current_value) { · vale {{ i.current_value | currencyBrl }} agora }
+                </span>
+              }
             </td>
           </ng-container>
 
@@ -146,6 +152,8 @@ import {
     .data-table { width: 100%; }
     .amount-cell { font-weight: 500; white-space: nowrap; color: #4527a0; }
     .amount-cell.resgate { color: #00695c; }
+    .crypto-line { display: block; font-size: 0.75rem; font-weight: 400; color: var(--mat-sys-on-surface-variant); }
+    .sub-option { padding-left: 32px; }
     .badge { display: inline-flex; align-items: center; font-size: 0.75rem; padding: 2px 8px; border-radius: 12px; margin-left: 6px; vertical-align: middle; background: #ede7f6; color: #4527a0; }
     .badge.resgate { background: #e0f2f1; color: #00695c; }
     .loading { display: flex; justify-content: center; padding: 48px; }
@@ -209,6 +217,13 @@ export class InvestmentList implements OnInit {
   signedAmount(investment: Investment): number {
     const amount = parseFloat(String(investment.amount));
     return investment.kind === 'resgate' ? -amount : amount;
+  }
+
+  /** Quantidade de criptomoeda no padrão pt-BR, com as 8 casas. */
+  formatQuantity(investment: Investment): string {
+    return Number(investment.quantity).toLocaleString('pt-BR', {
+      minimumFractionDigits: 8, maximumFractionDigits: 8,
+    });
   }
 
   totalMonth(): number {

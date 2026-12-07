@@ -22,9 +22,15 @@ export function parseCategoryMode(value: string | null): CategoryMode {
   return CATEGORY_MODES.find((mode) => mode.value === value)?.value ?? 'expense';
 }
 
+/**
+ * Categoria dos modos planos. As de investimento podem ter um nível de
+ * subcategoria (`parent`), que a API já devolve logo abaixo da categoria pai.
+ */
+export type FlatCategory = IncomeCategory & { parent?: string | null };
+
 /** CRUD de categorias planas, igual para receitas e investimentos. */
 export interface FlatCategoryApi {
-  listCategories(): Observable<IncomeCategory[]>;
+  listCategories(): Observable<FlatCategory[]>;
   getCategory(id: string): Observable<IncomeCategory>;
   createCategory(data: IncomeCategoryCreate): Observable<IncomeCategory>;
   updateCategory(id: string, data: IncomeCategoryCreate): Observable<IncomeCategory>;

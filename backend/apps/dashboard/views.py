@@ -14,7 +14,7 @@ from apps.expenses.models import Expense
 from apps.financial_calendar.services import get_financial_month_for_date
 from apps.incomes.models import Income
 from apps.investments.models import Investment
-from apps.investments.services import get_net_invested
+from apps.investments.services import get_net_invested, get_total_saved
 from apps.salary.models import SalaryConfig, SalarySnapshot
 
 
@@ -244,7 +244,7 @@ def monthly_summary(request):
         'quantidade_receitas': qtd_receitas,
         'total_investimentos': str(total_investimentos),
         'quantidade_investimentos': qtd_investimentos,
-        'total_investido_acumulado': str(get_net_invested(until=ref_date)),
+        'total_investido_acumulado': str(get_total_saved(until=ref_date)),
         'saldo_livre': str(saldo_livre),
         'has_snapshot': snapshot is not None,
         'is_predicted': is_future and snapshot is None,

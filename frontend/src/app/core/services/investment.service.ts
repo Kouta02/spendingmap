@@ -2,6 +2,7 @@ import { Injectable, inject } from '@angular/core';
 import { HttpClient, HttpParams } from '@angular/common/http';
 import { Observable } from 'rxjs';
 import {
+  CryptoQuote,
   Investment,
   InvestmentCreate,
   InvestmentFilters,
@@ -42,10 +43,15 @@ export class InvestmentService {
     return this.http.delete<void>(`${this.baseUrl}${id}/`);
   }
 
-  /** Totais do mês financeiro e acumulado até ele (aportes − resgates). */
+  /** Investido no mês financeiro e total guardado até ele. */
   totals(month: string): Observable<InvestmentTotals> {
     const params = new HttpParams().set('month', month);
     return this.http.get<InvestmentTotals>(`${this.baseUrl}totals/`, { params });
+  }
+
+  /** Cotação atual, em R$, das criptomoedas suportadas. */
+  cryptoQuotes(): Observable<CryptoQuote[]> {
+    return this.http.get<CryptoQuote[]>(`${this.baseUrl}crypto-quotes/`);
   }
 
   // Categorias de investimento
