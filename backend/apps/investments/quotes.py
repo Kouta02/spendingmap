@@ -9,6 +9,7 @@ from datetime import timedelta
 from decimal import Decimal, InvalidOperation
 
 import requests
+from django.conf import settings
 from django.core.cache import cache
 from django.utils import timezone
 
@@ -16,10 +17,12 @@ from .models import CryptoCode, CryptoQuote
 
 logger = logging.getLogger(__name__)
 
-# API pública do CoinMarketCap: não exige chave; o limite é um pool por IP.
-COINMARKETCAP_URL = (
-    'https://pro-api.coinmarketcap.com/public-api/v3/cryptocurrency/quotes/latest'
-)
+# Com `COINMARKETCAP_API_KEY`, usa a cota da chave (plano gratuito: 15.000
+# consultas/mês). Sem ela, cai no acesso anônimo — mesma resposta, mas com um
+# limite por IP que estoura em poucos minutos de uso.
+COINMARKETCAP_HOST = 'https://pro-api.coinmarketcap.com'
+ANONYMOUS_PREFIX = '/public-api'
+QUOTES_PATH = '/v3/cryptocurrency/quotes/latest'
 # ID de cada moeda no CoinMarketCap (o símbolo sozinho pode ser ambíguo por lá).
 COINMARKETCAP_IDS = {
     CryptoCode.BTC: 1,
@@ -55,8 +58,10 @@ def _parse_prices(payload):
 
 def _fetch_prices():
     """Consulta o CoinMarketCap e devolve {código: preço em R$}."""
+    api_key = settings.COINMARKETCAP_API_KEY
     response = requests.get(
-        COINMARKETCAP_URL,
+        COINMARKETCAP_HOST + ('' if api_key else ANONYMOUS_PREFIX) + QUOTES_PATH,
+        headers={'X-CMC_PRO_API_KEY': api_key} if api_key else {},
         params={
             'id': ','.join(str(cmc_id) for cmc_id in COINMARKETCAP_IDS.values()),
             'convert': CURRENCY,

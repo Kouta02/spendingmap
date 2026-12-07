@@ -12,6 +12,9 @@ SECRET_KEY = config('SECRET_KEY')
 TELEGRAM_BOT_TOKEN = config('TELEGRAM_BOT_TOKEN', default='')
 TELEGRAM_CHAT_ID = config('TELEGRAM_CHAT_ID', default='')
 
+# Cotação das criptomoedas (investimentos). Sem a chave, usa o acesso anônimo.
+COINMARKETCAP_API_KEY = config('COINMARKETCAP_API_KEY', default='')
+
 INSTALLED_APPS = [
     'django.contrib.admin',
     'django.contrib.auth',

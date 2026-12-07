@@ -5,7 +5,7 @@ from unittest.mock import patch
 import requests
 from django.contrib.auth import get_user_model
 from django.core.cache import cache
-from django.test import TestCase
+from django.test import TestCase, override_settings
 from django.utils import timezone
 from rest_framework.test import APIClient
 
@@ -17,7 +17,7 @@ from apps.financial_calendar.services import get_financial_month_for_date
 from apps.incomes.models import Income
 
 from .models import CryptoCode, CryptoQuote, Investment, InvestmentCategory
-from .quotes import COINMARKETCAP_IDS, _parse_prices, get_crypto_quotes
+from .quotes import COINMARKETCAP_IDS, _fetch_prices, _parse_prices, get_crypto_quotes
 from .services import get_net_invested, get_total_saved
 
 JAN = date(2026, 1, 1)
@@ -241,6 +241,33 @@ class CryptoQuoteTests(CryptoTestCase):
         self.assertEqual(_parse_prices(payload), {
             'SOL': Decimal('338.63018458'), 'BTC': Decimal('270678.44657662'),
         })
+
+    def _fetched_request(self):
+        """Roda a consulta com o `requests.get` simulado e devolve a chamada feita."""
+        with patch('apps.investments.quotes.requests.get') as get:
+            get.return_value.json.return_value = {'data': []}
+            _fetch_prices()
+        return get.call_args
+
+    @override_settings(COINMARKETCAP_API_KEY='chave-de-teste')
+    def test_com_chave_consulta_a_api_autenticada(self):
+        call = self._fetched_request()
+
+        self.assertEqual(
+            call.args[0], 'https://pro-api.coinmarketcap.com/v3/cryptocurrency/quotes/latest',
+        )
+        self.assertEqual(call.kwargs['headers'], {'X-CMC_PRO_API_KEY': 'chave-de-teste'})
+        self.assertEqual(call.kwargs['params']['convert'], 'BRL')
+
+    @override_settings(COINMARKETCAP_API_KEY='')
+    def test_sem_chave_consulta_o_acesso_anonimo(self):
+        call = self._fetched_request()
+
+        self.assertEqual(
+            call.args[0],
+            'https://pro-api.coinmarketcap.com/public-api/v3/cryptocurrency/quotes/latest',
+        )
+        self.assertEqual(call.kwargs['headers'], {})
 
     def test_consulta_grava_e_reaproveita_a_cotacao_recente(self):
         with patch(FETCH, return_value=PRICES) as fetch:
