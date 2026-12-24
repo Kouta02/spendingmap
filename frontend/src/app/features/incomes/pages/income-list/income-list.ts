@@ -205,7 +205,8 @@ export class IncomeList implements OnInit {
 
   loadIncomes(): void {
     this.loading.set(true);
-    const filters: IncomeFilters = { month: this.currentMonth(), ordering: '-date' };
+    // Sem 'ordering': vale o padrão da API (data e ordem de lançamento, decrescentes).
+    const filters: IncomeFilters = { month: this.currentMonth() };
     if (this.filterCategory()) filters.category = this.filterCategory();
     if (this.filterThirdParty()) filters.third_party = this.filterThirdParty();
 

@@ -890,7 +890,10 @@ export class ExpenseList implements OnInit {
         const va = this.getColumnValue(a, sortCol);
         const vb = this.getColumnValue(b, sortCol);
         if (sortCol === 'date') {
-          return dir === 'asc' ? va.localeCompare(vb) : vb.localeCompare(va);
+          // Mesma data: desempata pela ordem de lançamento, no mesmo sentido da
+          // data (as previstas não têm created_at).
+          const cmp = va.localeCompare(vb) || (a.created_at ?? '').localeCompare(b.created_at ?? '');
+          return dir === 'asc' ? cmp : -cmp;
         }
         const cmp = va.localeCompare(vb, 'pt-BR', { sensitivity: 'base' });
         return dir === 'asc' ? cmp : -cmp;
@@ -1165,10 +1168,8 @@ export class ExpenseList implements OnInit {
       this.columnFiltersMonth.set(this.currentMonth());
     }
 
-    const filters: ExpenseFilters = {
-      month: this.currentMonth(),
-      ordering: '-date',
-    };
+    // Sem 'ordering': vale o padrão da API (data e ordem de lançamento, decrescentes).
+    const filters: ExpenseFilters = { month: this.currentMonth() };
     if (this.filterCategory()) filters.category = this.filterCategory();
     if (this.filterThirdParty()) filters.third_party = this.filterThirdParty();
 

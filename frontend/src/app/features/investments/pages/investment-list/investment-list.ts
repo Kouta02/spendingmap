@@ -197,7 +197,8 @@ export class InvestmentList implements OnInit {
 
   loadInvestments(): void {
     this.loading.set(true);
-    const filters: InvestmentFilters = { month: this.currentMonth(), ordering: '-date' };
+    // Sem 'ordering': vale o padrão da API (data e ordem de lançamento, decrescentes).
+    const filters: InvestmentFilters = { month: this.currentMonth() };
     if (this.filterCategory()) filters.category = this.filterCategory();
 
     this.investmentService.list(filters).subscribe({
