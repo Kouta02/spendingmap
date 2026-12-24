@@ -196,7 +196,10 @@ class SalaryEngine:
         return _round(vb_top * factor)
 
     def _calc_pss(self, remuneracao_efetiva: Decimal) -> Decimal:
-        """PSS no regime RPC — base limitada ao teto INSS."""
+        """PSS no regime RPC — base limitada ao teto INSS.
+
+        O contracheque arredonda a contribuição de cada faixa antes de somar.
+        """
         base = min(remuneracao_efetiva, TETO_INSS)
         pss = Decimal('0')
         prev_limit = Decimal('0')
@@ -204,9 +207,9 @@ class SalaryEngine:
             if base <= prev_limit:
                 break
             taxable = min(base, limit) - prev_limit
-            pss += taxable * rate
+            pss += _round(taxable * rate)
             prev_limit = limit
-        return _round(pss)
+        return pss
 
     def _calc_funpresp(
         self,

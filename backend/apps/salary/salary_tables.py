@@ -51,18 +51,20 @@ VPI_PADRAO = Decimal('84.08')
 DEDUCAO_DEPENDENTE_IR = Decimal('189.59')
 
 # PSS - Faixas progressivas (regime RPC, limitado ao teto INSS)
+# Portaria Interministerial MPS/MF nº 13/2026, vigente desde 01/2026.
 PSS_FAIXAS = [
-    (Decimal('1518.00'), Decimal('0.075')),
-    (Decimal('2793.88'), Decimal('0.09')),
-    (Decimal('4190.83'), Decimal('0.12')),
-    (Decimal('8475.55'), Decimal('0.14')),
+    (Decimal('1621.00'), Decimal('0.075')),
+    (Decimal('2902.84'), Decimal('0.09')),
+    (Decimal('4354.27'), Decimal('0.12')),
+    (TETO_INSS, Decimal('0.14')),
 ]
 
-# IRPF - Faixas progressivas
+# IRPF - Tabela progressiva mensal (Lei 15.191/2025, vigente desde 05/2025).
+# A redução da Lei 15.270/2025 só alcança rendimentos até R$ 7.350,00 e não é aplicada aqui.
 IRPF_FAIXAS = [
-    (Decimal('2259.20'), Decimal('0'),     Decimal('0')),
-    (Decimal('2826.65'), Decimal('0.075'),  Decimal('169.44')),
-    (Decimal('3751.05'), Decimal('0.15'),   Decimal('381.44')),
-    (Decimal('4664.68'), Decimal('0.225'),  Decimal('662.77')),
-    (Decimal('99999999'), Decimal('0.275'), Decimal('893.66')),
+    (Decimal('2428.80'), Decimal('0'),     Decimal('0')),
+    (Decimal('2826.65'), Decimal('0.075'),  Decimal('182.16')),
+    (Decimal('3751.05'), Decimal('0.15'),   Decimal('394.16')),
+    (Decimal('4664.68'), Decimal('0.225'),  Decimal('675.49')),
+    (Decimal('99999999'), Decimal('0.275'), Decimal('908.73')),
 ]

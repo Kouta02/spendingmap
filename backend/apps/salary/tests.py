@@ -48,3 +48,23 @@ class GratificacaoRepresentacaoTests(SimpleTestCase):
     def test_aprovacao_futura_nao_zera_gr_antes(self):
         self.assertEqual(self._calcular(2027, 2028).gr, GR_2026)
         self.assertEqual(self._calcular(2028, 2028).gr, Decimal('0'))
+
+
+class DescontosContrachequeTests(SimpleTestCase):
+    """PSS, Funpresp e IRPF conferidos com o contracheque de 12/2026 (padrão 38)."""
+
+    def setUp(self):
+        self.result = SalaryEngine().calculate(SalaryInput(
+            padrao=38, year=2026, has_aeq=True, aeq_perc=Decimal('0.005'),
+            has_funpresp=True,
+        ))
+
+    def test_pss_limitado_ao_teto(self):
+        self.assertEqual(self.result.pss, Decimal('988.10'))
+
+    def test_funpresp(self):
+        self.assertEqual(self.result.funpresp, Decimal('2492.53'))
+
+    def test_irpf(self):
+        # Contracheque sem as horas extras: 8.528,95 (o GAL real tem 1 centavo a menos).
+        self.assertEqual(self.result.irpf, Decimal('8528.96'))
