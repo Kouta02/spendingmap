@@ -128,25 +128,29 @@
                     baseCalc = Math.min(base, TETO_INSS_2026);
                 }
 
-                const f1 = 1518.00;
-                const f2 = 2793.88;
-                const f3 = 4190.83;
+                // Faixas de 2026 (Portaria Interministerial MPS/MF nº 13/2026, Anexo III)
+                const f1 = 1621.00;
+                const f2 = 2902.84;
+                const f3 = 4354.27;
                 const f4 = TETO_INSS_2026; 
-                const f5 = 13969.48;
-                const f6 = 27938.95;
-                const f7 = 54480.97;
+                const f5 = 14514.30;
+                const f6 = 29028.57;
+                const f7 = 56605.73;
+
+                // O contracheque arredonda a contribuição de cada faixa antes de somar
+                const faixa = (valor, aliquota) => Math.round(valor * aliquota * 100 + 1e-6) / 100;
 
                 let pss = 0;
-                if (baseCalc > 0) pss += Math.min(baseCalc, f1) * 0.075;
-                if (baseCalc > f1) pss += (Math.min(baseCalc, f2) - f1) * 0.09;
-                if (baseCalc > f2) pss += (Math.min(baseCalc, f3) - f2) * 0.12;
-                if (baseCalc > f3) pss += (Math.min(baseCalc, f4) - f3) * 0.14;
+                if (baseCalc > 0) pss += faixa(Math.min(baseCalc, f1), 0.075);
+                if (baseCalc > f1) pss += faixa(Math.min(baseCalc, f2) - f1, 0.09);
+                if (baseCalc > f2) pss += faixa(Math.min(baseCalc, f3) - f2, 0.12);
+                if (baseCalc > f3) pss += faixa(Math.min(baseCalc, f4) - f3, 0.14);
 
                 if (tipoRegime === 'ANTIGO') {
-                    if (baseCalc > f4) pss += (Math.min(baseCalc, f5) - f4) * 0.145;
-                    if (baseCalc > f5) pss += (Math.min(baseCalc, f6) - f5) * 0.165;
-                    if (baseCalc > f6) pss += (Math.min(baseCalc, f7) - f6) * 0.19;
-                    if (baseCalc > f7) pss += (baseCalc - f7) * 0.22;
+                    if (baseCalc > f4) pss += faixa(Math.min(baseCalc, f5) - f4, 0.145);
+                    if (baseCalc > f5) pss += faixa(Math.min(baseCalc, f6) - f5, 0.165);
+                    if (baseCalc > f6) pss += faixa(Math.min(baseCalc, f7) - f6, 0.19);
+                    if (baseCalc > f7) pss += faixa(baseCalc - f7, 0.22);
                 }
                 return pss;
             };
@@ -194,10 +198,11 @@
 
                 const baseIR = remunEfetiva - pss - valFunpresp - (dependentesIR * DED_DEPENDENTE_IR);
                 let irpf = 0;
-                if (baseIR > 4664.68) irpf = baseIR * 0.275 - 893.66;
-                else if (baseIR > 3751.06) irpf = baseIR * 0.225 - 662.77;
-                else if (baseIR > 2826.66) irpf = baseIR * 0.15 - 381.44;
-                else if (baseIR > 2259.20) irpf = baseIR * 0.075 - 169.44;
+                // Tabela progressiva mensal vigente desde 05/2025 (Lei 15.191/2025)
+                if (baseIR > 4664.68) irpf = baseIR * 0.275 - 908.73;
+                else if (baseIR > 3751.05) irpf = baseIR * 0.225 - 675.49;
+                else if (baseIR > 2826.65) irpf = baseIR * 0.15 - 394.16;
+                else if (baseIR > 2428.80) irpf = baseIR * 0.075 - 182.16;
 
                 const brutoTotalDisplay = totalRemuneratorio + valCreche + valAlimentacao;
                 const liquido = brutoTotalDisplay - abateTeto - pss - irpf - valFunpresp;
